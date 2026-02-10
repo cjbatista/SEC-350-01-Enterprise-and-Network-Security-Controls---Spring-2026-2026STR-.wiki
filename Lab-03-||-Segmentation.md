@@ -1,32 +1,64 @@
-# Module 03 Lab - Command Reference
+# Module 03 Lab — Command Reference
 
-## WKS01 (Windows Client)
+## Network Summary
 
-# Create user and add to administrators
-net user charles Password123! /add
-net localgroup Administrators charles /add
+| Device | Interface | IP Address |
+|--------|-----------|------------|
+| fw01 | WAN (eth0) | 10.0.17.112 |
+| fw01 | DMZ (eth1) | 172.16.50.2 |
+| fw01 | LAN (eth2) | 172.16.150.2 |
+| fw-mgmt | LAN (eth0) | 172.16.150.3 |
+| fw-mgmt | MGMT (eth1) | 172.16.200.2 |
+| wks01 | LAN | 172.16.150.50 |
+| mgmt02 | MGMT | 172.16.200.11 |
+| wazuh | MGMT | 172.16.200.10 |
+| web01 | DMZ | 172.16.50.3 |
 
-# Change hostname
-Rename-Computer -NewName "wks01-charles" -Restart
-
-# Network configuration (GUI)
-IP: 172.16.150.50
-Subnet: 255.255.255.0
-Gateway: 172.16.150.2
-DNS: 172.16.150.2
-
-# Validation
-whoami
-hostname
-ping champlain.edu
+| Network | Subnet |
+|---------|--------|
+| WAN | 10.0.17.0/24 |
+| DMZ | 172.16.50.0/29 |
+| LAN | 172.16.150.0/24 |
+| MGMT | 172.16.200.0/24 |
 
 ---
 
-## fw01 (Main Firewall)
+## WKS01 — Windows Client
 
+### Create User & Add to Administrators
+```cmd
+net user charles Password123! /add
+net localgroup Administrators charles /add
+```
+
+### Change Hostname
+```powershell
+Rename-Computer -NewName "wks01-charles" -Restart
+```
+
+### Network Configuration (GUI)
+| Setting | Value |
+|---------|-------|
+| IP | 172.16.150.50 |
+| Subnet | 255.255.255.0 |
+| Gateway | 172.16.150.2 |
+| DNS | 172.16.150.2 |
+
+### Validation
+```cmd
+whoami
+hostname
+ping champlain.edu
+```
+
+---
+
+## fw01 — Main Firewall
+
+### NAT Rules — Allow Internet Access from All Networks
+```bash
 configure
 
-# NAT Rules - Allow internet access from all networks
 set nat source rule 10 description 'NAT FROM DMZ to WAN'
 set nat source rule 10 outbound-interface name 'eth0'
 set nat source rule 10 source address '172.16.50.0/29'
@@ -49,22 +81,34 @@ set protocols rip network 172.16.50.0/29
 commit
 save
 exit
+```
 
-# Remove old syslog forwarding
+### Remove Old Syslog Forwarding
+```bash
 configure
 delete system syslog host 172.16.50.5
 commit
 save
 exit
+```
 
-# Verify
+### Verify
+```bash
 show nat source rules
 show ip route
+```
+
+### Export Config
+```bash
+show configuration commands
+```
 
 ---
 
-## fw-mgmt (Management Firewall)
+## fw-mgmt — Management Firewall
 
+### Initial Configuration
+```bash
 configure
 
 # Hostname
@@ -100,46 +144,67 @@ set protocols rip network '172.16.200.0/24'
 commit
 save
 exit
+```
 
-# Verify
+### Verify
+```bash
 show interfaces
 show ip route
 ping 172.16.150.2
 ping 8.8.8.8
+```
+
+### Export Config
+```bash
+show configuration commands
+```
 
 ---
 
-## mgmt02 (Windows Management Server)
+## mgmt02 — Windows Management Server
 
-# Create user
+### Create User & Add to Administrators
+```cmd
 net user charles Password123! /add
 net localgroup Administrators charles /add
+```
 
-# Change hostname
+### Change Hostname
+```powershell
 Rename-Computer -NewName "mgmt02-charles" -Restart
+```
 
-# Network configuration (GUI)
-IP: 172.16.200.11
-Subnet: 255.255.255.0
-Gateway: 172.16.200.2
-DNS: 172.16.200.2
+### Network Configuration (GUI)
+| Setting | Value |
+|---------|-------|
+| IP | 172.16.200.11 |
+| Subnet | 255.255.255.0 |
+| Gateway | 172.16.200.2 |
+| DNS | 172.16.200.2 |
 
-# Validation
+### Validation
+```cmd
 whoami
 hostname
 ping champlain.edu
+```
 
 ---
 
-## wazuh (Security Monitoring Server)
+## wazuh — Security Monitoring Server
 
-# Check interface name
+### Check Interface Name
+```bash
 ip a
+```
 
-# Configure network
+### Configure Network
+```bash
 sudo nano /etc/netplan/50-cloud-init.yaml
+```
 
-# Paste this configuration:
+Paste the following configuration:
+```yaml
 network:
   version: 2
   ethernets:
@@ -153,62 +218,47 @@ network:
         addresses:
           - 172.16.200.2
           - 8.8.8.8
+```
 
-# Apply network config
+### Apply Network Config
+```bash
 sudo netplan apply
+```
 
-# Create user with sudo access
+### Create User with Sudo Access
+```bash
 sudo adduser charles
 sudo usermod -aG sudo charles
+```
 
-# Change hostname
+### Change Hostname
+```bash
 sudo hostnamectl set-hostname wazuh-charles
+```
 
-# Verify
+### Verify
+```bash
 hostname
 ping google.com
 curl 172.16.50.3
+```
 
 ---
 
-## web01 (Clean up old logging)
-
-# Remove old rsyslog config for log01
+## web01 — Clean Up Old Logging
+```bash
 ls -la /etc/rsyslog.d/
 sudo rm /etc/rsyslog.d/50-default.conf
 sudo systemctl restart rsyslog
-
----
-
-## Export Firewall Configs
-
-# On fw01
-show configuration commands
-
-# On fw-mgmt
-show configuration commands
+```
 
 ---
 
 ## Key Concepts
 
-- NAT Rules: Allow internal networks to access internet via masquerade
-- RIP: Dynamic routing protocol - firewalls share network routes automatically
-- DNS Forwarding: fw-mgmt forwards DNS requests from MGMT network to fw01
-- Static Route: fw-mgmt uses fw01 as default gateway to reach internet
-
----
-
-## Network Summary
-
-WAN: 10.0.17.0/24
-DMZ: 172.16.50.0/29
-LAN: 172.16.150.0/24
-MGMT: 172.16.200.0/24
-
-fw01: 10.0.17.112 (WAN), 172.16.50.2 (DMZ), 172.16.150.2 (LAN)
-fw-mgmt: 172.16.150.3 (LAN), 172.16.200.2 (MGMT)
-wks01: 172.16.150.50 (LAN)
-mgmt02: 172.16.200.11 (MGMT)
-wazuh: 172.16.200.10 (MGMT)
-web01: 172.16.50.3 (DMZ)
+| Concept | Description |
+|---------|-------------|
+| **NAT Rules** | Allow internal networks to access internet via masquerade |
+| **RIP** | Dynamic routing protocol — firewalls share network routes automatically |
+| **DNS Forwarding** | fw-mgmt forwards DNS requests from MGMT network to fw01 |
+| **Static Route** | fw-mgmt uses fw01 as default gateway to reach the internet |
